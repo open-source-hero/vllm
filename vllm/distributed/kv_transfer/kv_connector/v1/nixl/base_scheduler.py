@@ -31,6 +31,9 @@ from vllm.distributed.kv_transfer.kv_connector.v1.nixl.metadata import (
     NixlHandshakePayload,
     ReqId,
 )
+from vllm.distributed.kv_transfer.kv_connector.v1.nixl.stats import (
+    NixlKVConnectorStats,
+)
 from vllm.distributed.kv_transfer.kv_connector.v1.nixl.utils import zmq_ctx
 from vllm.logger import init_logger
 from vllm.platforms import current_platform
@@ -200,6 +203,8 @@ class NixlBaseConnectorScheduler:
                 self.kv_recompute_threshold,
                 self.decoder_kv_blocks_ttl,
             )
+
+        self.xfer_stats = NixlKVConnectorStats()
 
     def shutdown(self):
         self._stop_event.set()
@@ -682,6 +687,11 @@ class NixlBaseConnectorScheduler:
 
     def has_pending_push_work(self) -> bool:
         return False
+
+    def get_kv_connector_stats(self) -> NixlKVConnectorStats | None:
+        if self.xfer_stats.is_empty():
+            return None
+        return self.xfer_stats.clone_and_reset()
 
     ############################################################
     # Abstract methods that subclasses must implement
