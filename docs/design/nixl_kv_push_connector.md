@@ -17,6 +17,15 @@ Explicit `NixlPullConnector` and `NixlPushConnector` names ignore this option.
 Under `MultiConnector`, set `transfer_mode` in the NIXL child's
 `kv_connector_extra_config`.
 
+Push mode needs a router that sets the same `transfer_id` in the
+`kv_transfer_params` of both the P and the D request (see
+[Writer-local matching tables](#writer-local-matching-tables)). Requests
+without one still complete, but skip the KV transfer: P frees its blocks
+and D prefills the prompt again, so throughput drops without any request
+failing. Each such request increments `vllm:nixl_num_missing_transfer_id`
+on the instance that received it, and the periodic `KV Transfer metrics`
+log line reports it as `Num missing transfer_id`.
+
 This document describes the threading, queues, and scheduling
 interactions specific to the push design. The pull-mode design is
 unchanged; the push connector reuses the same handshake, NIXL agent
