@@ -218,6 +218,10 @@ class TestPushScheduler:
         assert heartbeats == {}
         assert sched._push_pending_registrations == {}
         assert sched._reqs_need_recv == {}
+        stats = sched.get_kv_connector_stats()
+        assert stats is not None
+        assert stats.data["num_missing_transfer_id"] == [1]
+        assert sched.get_kv_connector_stats() is None
 
     def test_p_side_without_transfer_id_frees_blocks(self):
         # Given
@@ -232,6 +236,9 @@ class TestPushScheduler:
         assert result == (False, None)
         assert sched._newly_finished_push_blocks == {}
         assert sched._reqs_not_processed == {"req-p-1"}
+        stats = sched.get_kv_connector_stats()
+        assert stats is not None
+        assert stats.reduce()["Num missing transfer_id"] == 1
 
     def test_p_side_request_finished_stages_blocks(self):
         """P scheduler pushes blocks into both _finished_request_blocks (lease)
@@ -251,6 +258,7 @@ class TestPushScheduler:
         assert request.request_id in sched._finished_request_blocks
         assert request.request_id in sched._newly_finished_push_blocks
         assert request.request_id in sched._reqs_need_send  # lease armed
+        assert sched.get_kv_connector_stats() is None
 
     def test_build_connector_meta_drains_both_sides(self):
         """meta.push_registrations and meta.push_finished_blocks are filled

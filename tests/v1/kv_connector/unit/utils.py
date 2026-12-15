@@ -886,6 +886,9 @@ def make_nixl_push_scheduler(
     from vllm.distributed.kv_transfer.kv_connector.v1.nixl.push_scheduler import (
         NixlPushConnectorScheduler,
     )
+    from vllm.distributed.kv_transfer.kv_connector.v1.nixl.stats import (
+        NixlKVConnectorStats,
+    )
 
     sched = object.__new__(NixlPushConnectorScheduler)
 
@@ -944,6 +947,7 @@ def make_nixl_push_scheduler(
     sched._last_heartbeat_time = 0.0
     sched._new_heartbeat_reqs = set()
     sched.blocks_per_sw = []
+    sched.xfer_stats = NixlKVConnectorStats()
 
     return sched
 

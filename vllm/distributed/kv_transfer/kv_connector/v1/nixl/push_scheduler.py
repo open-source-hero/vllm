@@ -131,6 +131,7 @@ class NixlPushConnectorScheduler(NixlBaseConnectorScheduler):
             logger.debug(
                 "Missing transfer_id, prefilling %s locally", request.request_id
             )
+            self.xfer_stats.record_missing_transfer_id()
             params["do_remote_prefill"] = False
             self._stop_heartbeat(request.request_id)
             return 0, False
@@ -283,6 +284,7 @@ class NixlPushConnectorScheduler(NixlBaseConnectorScheduler):
                 logger.debug(
                     "Missing transfer_id, not pushing KV for %s", request.request_id
                 )
+                self.xfer_stats.record_missing_transfer_id()
         if transfer_id is None:
             self._reqs_not_processed.add(request.request_id)
             self._reqs_need_save.pop(request.request_id, None)
