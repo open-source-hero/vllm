@@ -2144,6 +2144,7 @@ def test_kv_connector_stats_failure_grouping():
     stats.record_kv_expired_req()
     stats.record_notification_after_expiry()
     stats.record_declined_expired_read()
+    stats.record_missing_transfer_id()
     assert not stats.is_empty()
 
     # No successful transfers: latency stats are zero but the failure
@@ -2154,6 +2155,7 @@ def test_kv_connector_stats_failure_grouping():
     assert reduced["Num KV expired reqs"] == 1
     assert reduced["Num notifs after expiry"] == 1
     assert reduced["Num declined expired reads"] == 1
+    assert reduced["Num missing transfer_id"] == 1
 
 
 def test_nixl_prom_metrics_group_handshake_with_transfer_failures():
@@ -2200,6 +2202,7 @@ def test_nixl_prom_metrics_group_handshake_with_transfer_failures():
     stats.record_kv_expired_req()
     stats.record_notification_after_expiry()
     stats.record_declined_expired_read()
+    stats.record_missing_transfer_id()
     prom.observe(stats.data, engine_idx=0)
 
     def counter_value(name: str) -> float:
@@ -2213,6 +2216,7 @@ def test_nixl_prom_metrics_group_handshake_with_transfer_failures():
     assert counter_value("vllm:nixl_num_kv_expired_reqs_total") == 1.0
     assert counter_value("vllm:nixl_num_notifications_after_expiry_total") == 1.0
     assert counter_value("vllm:nixl_num_declined_expired_reads_total") == 1.0
+    assert counter_value("vllm:nixl_num_missing_transfer_id_total") == 1.0
 
 
 @patch(
