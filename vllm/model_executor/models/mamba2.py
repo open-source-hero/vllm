@@ -66,6 +66,7 @@ class Mamba2DecoderLayer(nn.Module):
             head_dim=config.head_dim,
             rms_norm_eps=config.layer_norm_epsilon,
             activation=config.hidden_act,
+            time_step_limit=config.time_step_limit,
             model_config=model_config,
             cache_config=cache_config,
             quant_config=quant_config,

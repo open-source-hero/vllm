@@ -127,6 +127,7 @@ class FalconH1SSMDecoderLayer(nn.Module):
             head_dim=config.mamba_d_head,
             rms_norm_eps=config.rms_norm_eps,
             activation=config.hidden_act,
+            time_step_limit=config.time_step_limit,
             model_config=model_config,
             cache_config=cache_config,
             quant_config=quant_config,

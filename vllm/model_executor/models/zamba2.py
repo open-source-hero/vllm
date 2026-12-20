@@ -545,6 +545,7 @@ class Zamba2MambaDecoderLayer(nn.Module):
             head_dim=intermediate_size // config.n_mamba_heads,
             rms_norm_eps=config.rms_norm_eps,
             activation="silu",
+            time_step_limit=(config.time_step_min, float("inf")),
             model_config=model_config,
             cache_config=cache_config,
             quant_config=quant_config,

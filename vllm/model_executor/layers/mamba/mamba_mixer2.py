@@ -353,6 +353,7 @@ class MambaMixer2(MambaBase, PluggableLayer):
         rms_norm_eps: float = 1e-5,
         activation: str = "silu",
         use_rms_norm: bool = True,
+        time_step_limit: tuple[float, float] | None = None,
         model_config: ModelConfig | None = None,
         cache_config: CacheConfig | None = None,
         quant_config: QuantizationConfig | None = None,
@@ -583,6 +584,8 @@ class MambaMixer2(MambaBase, PluggableLayer):
         )
         self.D = nn.Parameter(torch.ones(num_heads // self.tp_size))
         self.dt_bias = nn.Parameter(torch.ones(num_heads // self.tp_size))
+        # Bounds dt in prefill only; decode leaves it unbounded, as in Transformers.
+        self.time_step_limit = tuple(time_step_limit or (0.0, float("inf")))
         self.use_rms_norm = use_rms_norm
 
         set_weight_attrs(self.D, {"weight_loader": sharded_weight_loader(0)})
@@ -645,12 +648,14 @@ class MambaMixer2(MambaBase, PluggableLayer):
             self.head_dim != FLASHINFER_SSD_HEAD_DIM
             or self.ssm_state_size != FLASHINFER_SSD_STATE_SIZE
             or (model_config is not None and model_config.dtype != torch.bfloat16)
+            or self.time_step_limit != (0.0, float("inf"))
         ):
             raise ValueError(
                 "--mamba-prefill-backend flashinfer requires bfloat16 activations, "
-                f"head_dim {FLASHINFER_SSD_HEAD_DIM} and ssm_state_size "
-                f"{FLASHINFER_SSD_STATE_SIZE}; got head_dim {self.head_dim}, "
-                f"ssm_state_size {self.ssm_state_size}"
+                f"head_dim {FLASHINFER_SSD_HEAD_DIM}, ssm_state_size "
+                f"{FLASHINFER_SSD_STATE_SIZE} and no time_step_limit; got head_dim "
+                f"{self.head_dim}, ssm_state_size {self.ssm_state_size}, "
+                f"time_step_limit {self.time_step_limit}"
             )
         self.D_bf16_cache: torch.Tensor | None = None
         self.D_bf16_version = -1
@@ -893,7 +898,7 @@ class MambaMixer2(MambaBase, PluggableLayer):
                     dt_bias=self.dt_bias,
                     initial_states=initial_states,
                     dt_softplus=True,
-                    dt_limit=(0.0, float("inf")),
+                    dt_limit=self.time_step_limit,
                     state_dtype=ssm_state_dtype,
                     final_states_out=final_states if write_final_states else None,
                     final_state_indices=(
@@ -1125,7 +1130,7 @@ class MambaMixer2(MambaBase, PluggableLayer):
                     initial_states=initial_states,
                     return_intermediate_states=has_checkpoints,
                     dt_softplus=True,
-                    dt_limit=(0.0, float("inf")),
+                    dt_limit=self.time_step_limit,
                     out=preallocated_ssm_out_p.view(
                         num_prefill_tokens, -1, self.head_dim
                     ),
