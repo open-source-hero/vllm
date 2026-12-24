@@ -805,6 +805,13 @@ def enable_tqdm(use_tqdm_on_load: bool):
     )
 
 
+def _np_cache_path(np_folder: str, name: str) -> str:
+    path = os.path.join(np_folder, name)
+    if os.path.dirname(path) != np_folder:
+        raise ValueError(f"Weight name {name!r} is not a valid npcache file name")
+    return path
+
+
 def np_cache_weights_iterator(
     model_name_or_path: str,
     cache_dir: str | None,
@@ -834,7 +841,7 @@ def np_cache_weights_iterator(
             ):
                 state = torch.load(bin_file, map_location="cpu", weights_only=True)
                 for name, param in state.items():
-                    param_path = os.path.join(np_folder, name)
+                    param_path = _np_cache_path(np_folder, name)
                     with open(param_path, "wb") as f:
                         np.save(f, param.cpu().detach().numpy())
                     weight_names.append(name)
@@ -845,7 +852,7 @@ def np_cache_weights_iterator(
         weight_names = json.load(f)
 
     for name in weight_names:
-        param_path = os.path.join(np_folder, name)
+        param_path = _np_cache_path(np_folder, name)
         with open(param_path, "rb") as f:
             param = np.load(f)
         yield name, torch.from_numpy(param)
