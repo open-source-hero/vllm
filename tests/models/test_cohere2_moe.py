@@ -142,3 +142,26 @@ def test_sparse_decoder_layer_forwards_limit_to_fused_moe(stub_heavy_ops):
     )
     assert captured["swiglu_limit"] == 7.0
     assert isinstance(layer.mlp.shared_experts.act_fn, _ClampActivation)
+
+
+@pytest.mark.parametrize(
+    ("layer_type", "mlp_layer_type", "sliding_window", "expected", "use_rope"),
+    [
+        ("sliding_attention", "sparse", 7, 8, True),
+        ("sliding_attention", "sparse", None, None, True),
+        ("sliding_attention", "sparse", 0, None, True),
+        ("full_attention", "sparse", 7, None, False),
+        ("full_attention", "dense", 7, None, True),
+    ],
+)
+def test_attention_sliding_window_and_rope(
+    stub_heavy_ops, layer_type, mlp_layer_type, sliding_window, expected, use_rope
+):
+    config = _base_config(
+        sliding_window=sliding_window,
+        layer_types=[layer_type],
+        mlp_layer_types=[mlp_layer_type],
+    )
+    attn = cohere.Cohere2MoeAttention(config, prefix="model.layers.0.self_attn")
+    assert attn.sliding_window == expected
+    assert attn.use_rope is use_rope

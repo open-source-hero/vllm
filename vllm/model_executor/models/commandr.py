@@ -233,6 +233,11 @@ class CohereAttention(nn.Module):
 
         # Model v2 has interleaved sliding windows, v1 does not
         self.v1 = isinstance(config, CohereConfig)
+        is_sliding = (
+            not self.v1 and config.layer_types[self.layer_idx] == "sliding_attention"
+        )
+        # Sliding window layers keep RoPE even when the window is disabled.
+        self.use_rope = self.v1 or is_sliding
 
         # cohere swa layer sees [pos - sliding_window, pos], i.e. sliding_window + 1
         # tokens.  vLLM's FlashAttention backend does (value - 1, 0), so we pass
@@ -240,7 +245,7 @@ class CohereAttention(nn.Module):
         # propagates into the KV-cache eviction formula
         # (single_type_kv_cache_manager.py), keeping both paths consistent.
         self.sliding_window = None
-        if not self.v1 and config.layer_types[self.layer_idx] == "sliding_attention":
+        if is_sliding and config.sliding_window:
             self.sliding_window = config.sliding_window + 1
 
         self.attn = Attention(
@@ -280,7 +285,7 @@ class CohereAttention(nn.Module):
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
         if self.use_qk_norm:
             q, k = self._apply_qk_norm(q, k)
-        if self.v1 or self.sliding_window:
+        if self.use_rope:
             q, k = self.rotary_emb(positions, q, k)
         attn_output = self.attn(q, k, v)
         output, _ = self.o_proj(attn_output)

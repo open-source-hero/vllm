@@ -252,12 +252,14 @@ class Cohere2MoeAttention(nn.Module):
             is_neox_style=False,
         )
 
-        self.sliding_window = None
         layer_types = getattr(config, "layer_types", None)
-        if (
+        is_sliding = (
             layer_types is not None
             and layer_types[self.layer_idx] == "sliding_attention"
-        ):
+        )
+        # Sliding window layers keep RoPE even when the window is disabled.
+        self.sliding_window = None
+        if is_sliding and config.sliding_window:
             self.sliding_window = config.sliding_window + 1
 
         # Prefix-dense layers have full attention (no sliding window). When
@@ -266,7 +268,7 @@ class Cohere2MoeAttention(nn.Module):
         prefix_dense_sliding_window_pattern = getattr(
             config, "prefix_dense_sliding_window_pattern", 1
         )
-        self.force_rope = bool(
+        self.use_rope = is_sliding or bool(
             is_prefix_dense_layer(config, self.layer_idx)
             and prefix_dense_sliding_window_pattern == 1
         )
@@ -289,7 +291,7 @@ class Cohere2MoeAttention(nn.Module):
     ) -> torch.Tensor:
         qkv, _ = self.qkv_proj(hidden_states)
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
-        if self.sliding_window or self.force_rope:
+        if self.use_rope:
             q, k = self.rotary_emb(positions, q, k)
         attn_output = self.attn(q, k, v)
         output, _ = self.o_proj(attn_output)
